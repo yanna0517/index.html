@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monkey Vine Game</title>
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background-color: rgb(100, 219, 126) ;
+        color: white;
+        text-align: center;
+    }
+    #landingPage, #gameCanvas {
+        display: none;
+    }
+    #landingPage {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+    }
+    button {
+        padding: 10px 20px;
+        font-size: 18px;
+        cursor: pointer;
+        margin-top: 20px;
+    }
+    canvas {
+        display: block;
+        margin: auto;
+        margin-top: 20px;
+        background-color: #654321;
+        border: 3px solid white;
+    }
+</style>
+</head>
+<body>
+<div id="landingPage">
+    <h1>Monkey Vine Game</h1>
+    <p>Highest Score: <span id="highScore">0</span></p>
+    <button onclick="startGame()">Start New Game</button>
+</div>
+<canvas id="gameCanvas" width="400" height="550"></canvas>
+
+<script>
+    const landingPage = document.getElementById('landingPage');
+    const gameCanvas = document.getElementById('gameCanvas');
+    const ctx = gameCanvas.getContext('2d');
+    const highScoreDisplay = document.getElementById('highScore');
+
+    const monkeyImg = new Image();
+    monkeyImg.src = 'kirby.png';
+
+    const bananaImg = new Image();
+    bananaImg.src = 'banana.png';
+
+    const bombImg = new Image();
+    bombImg.src = 'bomb.png';
+
+    let monkey = { x: 200, y: 300, width: 60, height: 60, speed: 5 };
+    let vines = [100, 200, 300];
+    let items = [];
+    let score = 0;
+    let highScore = localStorage.getItem('monkeyHighScore') || 0;
+    let gameSpeed = 2;
+    let lastSpeedIncrease = Date.now();
+    let gameRunning = false;
+
+    highScoreDisplay.textContent = highScore;
+
+    function startGame() {
+        landingPage.style.display = 'none';
+        gameCanvas.style.display = 'block';
+        monkey.x = 200;
+        monkey.y = 300;
+        score = 0;
+        items = [];
+        gameSpeed = 2;
+        lastSpeedIncrease = Date.now();
+        gameRunning = true;
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop() {
+        if (!gameRunning) return;
+
+        ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+        drawVines();
+        drawMonkey();
+        handleItems();
+        drawScore();
+
+        if (Date.now() - lastSpeedIncrease > 20000) {
+            gameSpeed += 0.5;
+            lastSpeedIncrease = Date.now();
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function drawVines() {
+        ctx.strokeStyle = 'green';
+        ctx.lineWidth = 5;
+        vines.forEach(vineX => {
+            ctx.beginPath();
+            ctx.moveTo(vineX, 0);
+            ctx.lineTo(vineX, gameCanvas.height);
+            ctx.stroke();
+        });
+    }
+
+    function drawMonkey() {
+        ctx.drawImage(monkeyImg, monkey.x - monkey.width / 2, monkey.y - monkey.height / 2, monkey.width, monkey.height);
+    }
+
+    function handleItems() {
+        if (Math.random() < 0.02) {
+            let vineX = vines[Math.floor(Math.random() * vines.length)];
+            let type = Math.random() < 0.8 ? 'banana' : 'bomb';
+            items.push({ x: vineX, y: 0, type });
+        }
+
+        items.forEach((item, index) => {
+            item.y += gameSpeed;
+            if (item.y > gameCanvas.height) {
+                items.splice(index, 1);
+            }
+            drawItem(item);
+
+            if (collision(monkey, item)) {
+                if (item.type === 'banana') {
+                    score += 10;
+                    items.splice(index, 1);
+                } else {
+                    endGame();
+                }
+            }
+        });
+    }
+
+    function drawItem(item) {
+        if (item.type === 'banana') {
+            ctx.drawImage(bananaImg, item.x - 15, item.y - 15, 30, 30);
+        } else {
+            ctx.drawImage(bombImg, item.x - 15, item.y - 15, 30, 30);
+        }
+    }
+
+    function drawScore() {
+        ctx.fillStyle = 'white';
+        ctx.font = '20px Arial';
+        ctx.fillText(`Score: ${score}`, 10, 20);
+    }
+
+    function collision(a, b) {
+        return a.x - a.width/2 < b.x + 10 &&
+               a.x + a.width/2 > b.x - 10 &&
+               a.y - a.height/2 < b.y + 10 &&
+               a.y + a.height/2 > b.y - 10;
+    }
+
+    function endGame() {
+        gameRunning = false;
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('monkeyHighScore', highScore);
+        }
+        highScoreDisplay.textContent = highScore;
+        landingPage.style.display = 'flex';
+        gameCanvas.style.display = 'none';
+    }
+
+    window.addEventListener('keydown', e => {
+        if (!gameRunning) return;
+        if (e.key === 'ArrowLeft') {
+            let index = vines.indexOf(monkey.x);
+            if (index > 0) monkey.x = vines[index - 1];
+        }
+        if (e.key === 'ArrowRight') {
+            let index = vines.indexOf(monkey.x);
+            if (index < vines.length - 1) monkey.x = vines[index + 1];
+        }
+        if (e.key === 'ArrowUp') {
+            monkey.y -= monkey.speed;
+        }
+        if (e.key === 'ArrowDown') {
+            monkey.y += monkey.speed;
+        }
+    });
+</script>
+</body>
+</html>
